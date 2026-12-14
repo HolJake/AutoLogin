@@ -58,6 +58,7 @@
   "autologin.screen.nickname_hint": "Your nickname",
   "autologin.screen.password_hint": "Password",
   "autologin.screen.new": "New account",
+  "autologin.screen.new_short": "Add",
   "autologin.screen.save": "Save",
   "autologin.screen.delete": "Delete",
   "autologin.screen.saved": "Changes saved",

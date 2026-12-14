@@ -58,6 +58,7 @@
   "autologin.screen.nickname_hint": "Ваш ник",
   "autologin.screen.password_hint": "Пароль",
   "autologin.screen.new": "Новый аккаунт",
+  "autologin.screen.new_short": "Добавить",
   "autologin.screen.save": "Сохранить",
   "autologin.screen.delete": "Удалить",
   "autologin.screen.saved": "Изменения сохранены",

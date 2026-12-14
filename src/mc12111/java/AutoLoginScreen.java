@@ -1,5 +1,8 @@
 package com.autologin;
 
+import static com.autologin.ScreenSpacing.GROUP_GAP;
+import static com.autologin.ScreenSpacing.LABEL_GAP;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -32,10 +35,10 @@ public final class AutoLoginScreen extends Screen {
         }
     }
 
-    private static final int PADDING = 8;
-    private static final int TOP = 36;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 4;
+    private static final int PADDING = ScreenSpacing.PANEL_PADDING;
+    private static final int TOP = ScreenSpacing.PANEL_TOP;
+    private static final int WIDGET_HEIGHT = ScreenSpacing.CONTROL_HEIGHT;
+    private static final int GAP = ScreenSpacing.CONTROL_GAP;
 
     private final Screen parent;
     private final AutoLoginConfig config = AutoLoginMod.getConfig();
@@ -69,10 +72,14 @@ public final class AutoLoginScreen extends Screen {
         tabs = parent instanceof TabbedMultiplayerScreen
                 ? addRenderableWidget(MultiplayerTabs.create(width, MultiplayerTabs.PASSWORDS, this::onClose)) : null;
 
-        int sidebarWidth = Math.clamp(width / 4, 88, 160);
+        int longestLabel = 0;
+        for (Page item : Page.values()) {
+            longestLabel = Math.max(longestLabel, font.width(item.title));
+        }
+        int sidebarWidth = ScreenSpacing.sidebarWidth(width, longestLabel);
         int contentX = sidebarWidth + 2 * PADDING;
         int contentWidth = width - contentX - PADDING;
-        int bottom = height - 36;
+        int bottom = height - ScreenSpacing.STATUS_HEIGHT;
         int serverListWidth = (contentWidth - PADDING) * 44 / 100;
         sidebar = new Panel(PADDING, sidebarWidth, bottom);
         content = new Panel(contentX, contentWidth, bottom);
@@ -114,15 +121,16 @@ public final class AutoLoginScreen extends Screen {
         int formX = serverEditor.innerX();
         int formY = serverEditor.innerTop();
         int formWidth = serverEditor.innerWidth();
-        int rowStep = WIDGET_HEIGHT + GAP + 10;
+        int rowStep = WIDGET_HEIGHT + GAP + font.lineHeight + LABEL_GAP;
         int actionsY = formY + 3 * rowStep;
         EditBox address = labeledField(formX, formY, formWidth, "address", "address_hint", 255);
         String nicknameLabel = font.width(tr("nickname")) <= formWidth ? "nickname" : "nickname_short";
         EditBox nickname = labeledField(formX, formY + rowStep, formWidth, nicknameLabel, "nickname_hint", 64);
         label(formX, formY + 2 * rowStep, formWidth, tr("password"));
-        PasswordBox password = widget(new PasswordBox(font, formX, formY + 2 * rowStep + 10, formWidth));
+        PasswordBox password = widget(new PasswordBox(font, formX, formY + 2 * rowStep + font.lineHeight + LABEL_GAP, formWidth));
         List<AbstractWidget> editor = new ArrayList<>(pageWidgets);
-        boolean stackButtons = formWidth < 124;
+        int actionLabelWidth = Math.max(font.width(tr("save")), font.width(tr("delete")));
+        boolean stackButtons = (formWidth - GAP) / 2 < actionLabelWidth + 2 * PADDING;
         int saveWidth = stackButtons ? formWidth : (formWidth - GAP) / 2;
         int deleteX = stackButtons ? formX : formX + saveWidth + GAP;
         int deleteY = stackButtons ? actionsY + WIDGET_HEIGHT + GAP : actionsY;
@@ -132,7 +140,7 @@ public final class AutoLoginScreen extends Screen {
         int listTop = content.innerTop() + font.lineHeight + GAP;
         StringWidget accounts = label(content.innerX(), content.innerTop(), content.innerWidth(), tr("saved_servers"));
         EntryList<String> entries = widget(new EntryList<>(content.x, listTop, content.width,
-                newY - GAP - listTop, 27, entry -> {
+                newY - GAP - listTop, ScreenSpacing.accountRowHeight(font), entry -> {
             String key = entry == null ? "" : serverKey(entry);
             int separator = key.indexOf('|');
             address.setValue(separator < 0 ? key : key.substring(0, separator));
@@ -199,12 +207,12 @@ public final class AutoLoginScreen extends Screen {
                 font.width(tr("saved_servers")) <= w ? tr("saved_servers") : tr("accounts_short"));
         serverListControls.empty.setMaxWidth(w);
         serverListControls.add.setWidth(w);
-        serverListControls.add.setMessage(font.width(tr("new")) + 6 <= w
-                ? tr("new") : Component.translatable("selectServer.add"));
+        serverListControls.add.setMessage(ScreenSpacing.fitsControl(font, tr("new"), w)
+                ? tr("new") : tr("new_short"));
     }
 
     private void showSettings() {
-        settings = new ClothSettings(config, font, content.innerX(), content.innerTop(), content.innerWidth(), content.bottom,
+        settings = new ClothSettings(config, font, content.innerX(), content.innerTop(), content.innerWidth(), content.bottom - PADDING,
                 () -> saved("saved"));
         settings.controls().forEach(widget -> {
             addWidget(widget);
@@ -232,18 +240,22 @@ public final class AutoLoginScreen extends Screen {
         int x = content.innerX();
         int w = content.innerWidth();
         int top = content.innerTop();
-        int listTop = top + font.lineHeight + GAP;
-        int formY = content.bottom - PADDING - WIDGET_HEIGHT;
-        int inputY = formY - WIDGET_HEIGHT - GAP;
-        label(x, top, w, tr("triggers_help"));
+        var help = paragraph(x, top, w, "triggers_help");
+        int listTop = help.getY() + help.getHeight() + GAP;
+        int lastInputY = content.bottom - PADDING - 2 * WIDGET_HEIGHT - GAP;
+        int rowHeight = WIDGET_HEIGHT + GAP;
+        int maxListHeight = Math.max(0, lastInputY - GAP - listTop);
+        int listHeight = Math.min(maxListHeight, config.triggerWords.size() * rowHeight + GAP);
+        int inputY = listTop + listHeight + GAP;
+        int formY = inputY + WIDGET_HEIGHT + GAP;
         EditBox trigger = field(x, inputY, w - WIDGET_HEIGHT - GAP, "trigger_hint", 100);
         EntryList<Integer> entries = widget(new EntryList<>(content.x, listTop, content.width,
-                inputY - GAP - listTop, 22, index -> trigger.setValue(config.triggerWords.get(index))));
+                listHeight, rowHeight, index -> trigger.setValue(config.triggerWords.get(index))));
         for (int i = 0; i < config.triggerWords.size(); i++) {
             entries.addRow(i, Component.literal(config.triggerWords.get(i)), Component.empty());
         }
         int half = (w - GAP) / 2;
-        button(x, formY, half, tr("add_trigger"), () -> {
+        action(x, formY, half, "add_trigger", "save", () -> {
             String text = trigger.getValue().trim();
             if (text.isEmpty()) return;
             Integer index = entries.selectedValue();
@@ -252,7 +264,7 @@ public final class AutoLoginScreen extends Screen {
             saved("saved");
             showPage();
         });
-        button(x + half + GAP, formY, w - half - GAP, tr("remove_trigger"), () -> {
+        action(x + half + GAP, formY, w - half - GAP, "remove_trigger", "delete", () -> {
             Integer index = entries.selectedValue();
             if (index == null) return;
             config.triggerWords.remove(index.intValue());
@@ -270,16 +282,15 @@ public final class AutoLoginScreen extends Screen {
         int x = content.innerX();
         int top = content.innerTop();
         int w = Math.min(content.innerWidth(), 440);
-        var warning = widget(new MultiLineTextWidget(tr("transfer_warning"), font));
-        warning.setMaxWidth(w);
-        warning.setPosition(x, top);
+        var warning = paragraph(x, top, w, "transfer_warning");
         int copyY = top + warning.getHeight() + GAP;
         button(x, copyY, w, tr("copy_key"), () -> {
             minecraft.keyboardHandler.setClipboard(PasswordCrypto.generateTransferKey(config.servers));
             status = tr("copied");
         });
-        int importY = copyY + WIDGET_HEIGHT + PADDING;
-        EditBox transfer = labeledField(x, importY, w, "import_help", "paste_key_hint", 32767);
+        var instructions = paragraph(x, copyY + WIDGET_HEIGHT + GROUP_GAP, w, "import_help");
+        int inputY = instructions.getY() + instructions.getHeight() + LABEL_GAP;
+        EditBox transfer = field(x, inputY, w, "paste_key_hint", 32767);
         button(x, transfer.getBottom() + GAP, w, tr("import_key"), () -> {
             List<String> imported = PasswordCrypto.importTransferKey(transfer.getValue().trim());
             if (imported == null) {
@@ -315,6 +326,12 @@ public final class AutoLoginScreen extends Screen {
         return addRenderableWidget(widget);
     }
 
+    private MultiLineTextWidget paragraph(int x, int y, int w, String key) {
+        var text = new MultiLineTextWidget(tr(key), font).setMaxWidth(w);
+        text.setPosition(x, y);
+        return widget(text);
+    }
+
     private StringWidget label(int x, int y, int w, Component text) {
         StringWidget label = new StringWidget(text, font).setMaxWidth(w);
         label.setPosition(x, y);
@@ -323,7 +340,7 @@ public final class AutoLoginScreen extends Screen {
 
     private EditBox labeledField(int x, int y, int w, String title, String hint, int limit) {
         label(x, y, w, tr(title));
-        return field(x, y + 10, w, hint, limit);
+        return field(x, y + font.lineHeight + LABEL_GAP, w, hint, limit);
     }
 
     private EditBox field(int x, int y, int w, String hint, int limit) {
@@ -331,6 +348,13 @@ public final class AutoLoginScreen extends Screen {
         box.setHint(tr(hint));
         box.setMaxLength(limit);
         return widget(box);
+    }
+
+    private void action(int x, int y, int w, String key, String shortKey, Runnable run) {
+        Component title = tr(key);
+        boolean fits = ScreenSpacing.fitsControl(font, title, w);
+        Button button = button(x, y, w, fits ? title : tr(shortKey), run);
+        if (!fits) button.setTooltip(Tooltip.create(title));
     }
 
     private Button button(int x, int y, int w, Component text, Runnable action) {
@@ -435,7 +459,7 @@ public final class AutoLoginScreen extends Screen {
 
         @Override
         public int getRowWidth() {
-            return getWidth() - 12;
+            return getWidth() - PADDING - GAP;
         }
 
         @Override
@@ -468,16 +492,18 @@ public final class AutoLoginScreen extends Screen {
             @Override
             public void renderContent(GuiGraphics graphics, int mouseX, int mouseY, boolean hovered, float delta) {
                 boolean singleLine = subtitle.getString().isEmpty();
-                int textX = getContentX() + 2;
-                int textWidth = getContentWidth() - 4;
-                int textY = singleLine ? getContentYMiddle() - font.lineHeight / 2 : getContentY() + 2;
+                int paddingX = singleLine ? GAP : ScreenSpacing.ACCOUNT_TEXT_PADDING_X;
+                int textX = getContentX() + paddingX;
+                int textWidth = getContentWidth() - 2 * paddingX;
+                int textHeight = singleLine ? font.lineHeight : 2 * font.lineHeight + LABEL_GAP;
+                int textY = getContentYMiddle() - textHeight / 2;
                 boolean clipTitle = font.width(title) > textWidth;
                 boolean clipSubtitle = !singleLine && font.width(subtitle) > textWidth;
                 graphics.drawString(font, clipTitle ? StringWidget.clipText(title, font, textWidth) : title.getVisualOrderText(),
                         textX, textY, 0xFFFFFFFF);
                 if (!singleLine) {
                     graphics.drawString(font, clipSubtitle ? StringWidget.clipText(subtitle, font, textWidth) : subtitle.getVisualOrderText(),
-                            textX, textY + 11, 0xFFA0A0A0);
+                            textX, textY + font.lineHeight + LABEL_GAP, 0xFFA0A0A0);
                 }
                 if (hovered && (clipTitle || clipSubtitle)) {
                     graphics.setTooltipForNextFrame(getNarration(), mouseX, mouseY);

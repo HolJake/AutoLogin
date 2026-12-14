@@ -17,8 +17,8 @@ import net.minecraft.resources.Identifier;
 
 final class ModalDialog extends Screen {
     private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("popup/background");
-    private static final int PADDING = 12;
-    private static final int GAP = 6;
+    private static final int PADDING = ScreenSpacing.DIALOG_PADDING;
+    private static final int GAP = ScreenSpacing.DIALOG_GAP;
     private static final int MAX_WIDTH = 300;
 
     private final Screen parent;
@@ -45,7 +45,7 @@ final class ModalDialog extends Screen {
 
             @Override
             public void accept(LinearLayout column) {
-                var input = new EditBox(font, contentWidth, 20, label);
+                var input = new EditBox(font, contentWidth, ScreenSpacing.CONTROL_HEIGHT, label);
                 input.setHint(label);
                 input.setValue(value);
                 input.setResponder(text -> {
@@ -76,7 +76,7 @@ final class ModalDialog extends Screen {
 
     @Override
     protected void init() {
-        contentWidth = Math.min(MAX_WIDTH, width - 4 * PADDING);
+        contentWidth = Math.clamp(width - 4 * PADDING, 1, MAX_WIDTH);
         layout = LinearLayout.vertical().spacing(GAP);
         layout.defaultCellSetting().alignHorizontallyCenter();
         layout.addChild(new MultiLineTextWidget(title, font).setMaxWidth(contentWidth).setCentered(true));
@@ -86,7 +86,7 @@ final class ModalDialog extends Screen {
         fields.forEach(field -> field.accept(layout));
 
         if (!actions.isEmpty()) {
-            int minimum = actions.stream().mapToInt(action -> font.width(action.label)).max().orElse(0) + 10;
+            int minimum = actions.stream().mapToInt(action -> font.width(action.label)).max().orElse(0) + 2 * ScreenSpacing.PANEL_PADDING;
             int available = (contentWidth - GAP * (actions.size() - 1)) / actions.size();
             boolean stacked = available < minimum;
             LinearLayout buttons = (stacked ? LinearLayout.vertical() : LinearLayout.horizontal()).spacing(GAP);
@@ -95,9 +95,9 @@ final class ModalDialog extends Screen {
                 buttons.addChild(Button.builder(action.label, button -> {
                     onClose();
                     action.callback.run();
-                }).size(buttonWidth, 20).build());
+                }).size(buttonWidth, ScreenSpacing.CONTROL_HEIGHT).build());
             }
-            layout.addChild(buttons);
+            layout.addChild(buttons, layout.newCellSettings().alignHorizontallyCenter().paddingTop(ScreenSpacing.CONTROL_GAP));
         }
 
         layout.arrangeElements();

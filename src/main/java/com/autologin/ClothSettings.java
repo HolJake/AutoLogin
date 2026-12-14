@@ -15,7 +15,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 final class ClothSettings {
-    private static final int HIGHLIGHT_PADDING = 4;
+    private static final int HIGHLIGHT_PADDING = ScreenSpacing.SETTINGS_HIGHLIGHT_INSET;
 
     private final Font font;
     private final int x;
@@ -39,7 +39,7 @@ final class ClothSettings {
         int longestLabel = List.of(autoLogin, remember, domains, delay).stream()
                 .mapToInt(font::width).max().orElse(0);
         // Cloth reserves 150 pixels for its value and reset controls.
-        compact = width < longestLabel + 158;
+        compact = width < longestLabel + 150 + ScreenSpacing.PANEL_PADDING;
 
         ConfigBuilder configBuilder = ConfigBuilder.create().setTitle(Component.translatable("autologin.screen.settings"));
         var category = configBuilder.getOrCreateCategory(Component.translatable("autologin.screen.settings"));
@@ -93,10 +93,10 @@ final class ClothSettings {
 
     void render(int mouseX, int mouseY, RowRenderer renderer) {
         int y = top;
-        int labelHeight = compact ? font.lineHeight : 0;
+        int labelHeight = compact ? font.lineHeight + ScreenSpacing.SETTINGS_LABEL_INSET + ScreenSpacing.LABEL_GAP : 0;
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            int height = row.entry.getItemHeight() + labelHeight - (compact ? 2 : 0);
+            int height = row.entry.getItemHeight() + labelHeight;
             int highlightLeft = x - HIGHLIGHT_PADDING;
             int highlightRight = x + width + HIGHLIGHT_PADDING;
             boolean hovered = mouseX >= highlightLeft && mouseX < highlightRight && mouseY >= y && mouseY < y + height;

@@ -13,8 +13,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 final class ModalDialog extends ModalBackground {
-    private static final int PADDING = 12;
-    private static final int GAP = 6;
+    private static final int PADDING = ScreenSpacing.DIALOG_PADDING;
+    private static final int GAP = ScreenSpacing.DIALOG_GAP;
     private static final int MAX_WIDTH = 300;
 
     private final Component message;
@@ -39,7 +39,7 @@ final class ModalDialog extends ModalBackground {
 
             @Override
             public void accept(LinearLayout column) {
-                var input = new EditBox(font, contentWidth, 20, label);
+                var input = new EditBox(font, contentWidth, ScreenSpacing.CONTROL_HEIGHT, label);
                 input.setHint(label);
                 input.setValue(value);
                 input.setResponder(text -> {
@@ -80,7 +80,7 @@ final class ModalDialog extends ModalBackground {
         fields.forEach(field -> field.accept(layout));
 
         if (!actions.isEmpty()) {
-            int minimum = actions.stream().mapToInt(action -> font.width(action.label)).max().orElse(0) + 10;
+            int minimum = actions.stream().mapToInt(action -> font.width(action.label)).max().orElse(0) + 2 * ScreenSpacing.PANEL_PADDING;
             int available = (contentWidth - GAP * (actions.size() - 1)) / actions.size();
             boolean stacked = available < minimum;
             LinearLayout buttons = (stacked ? LinearLayout.vertical() : LinearLayout.horizontal()).spacing(GAP);
@@ -89,9 +89,9 @@ final class ModalDialog extends ModalBackground {
                 buttons.addChild(Button.builder(action.label, button -> {
                     onClose();
                     action.callback.run();
-                }).size(buttonWidth, 20).build());
+                }).size(buttonWidth, ScreenSpacing.CONTROL_HEIGHT).build());
             }
-            layout.addChild(buttons);
+            layout.addChild(buttons, layout.newCellSettings().alignHorizontallyCenter().paddingTop(ScreenSpacing.CONTROL_GAP));
         }
 
         layout.arrangeElements();
