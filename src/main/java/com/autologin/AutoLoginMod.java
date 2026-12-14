@@ -4,9 +4,9 @@ import com.mojang.authlib.GameProfile;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
@@ -27,18 +27,25 @@ public class AutoLoginMod implements ClientModInitializer {
 
     private static AutoLoginConfig config;
 
-    private String currentServerIp = null;
-    private boolean loginSentThisSession = false;
-    private long connectionGeneration;
 
     @Override
     public void onInitializeClient() {
         AutoConfig.register(AutoLoginConfig.class, GsonConfigSerializer::new);
         config = AutoConfig.getConfigHolder(AutoLoginConfig.class).getConfig();
-        AutoLoginToast.init();
+        if (config.migrateDefaultTriggers()) saveConfig();
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof JoinMultiplayerScreen && !(screen instanceof TabbedMultiplayerScreen)) {
+                int buttonWidth = Math.min(160, Math.max(20,
+                        (width - client.font.width(screen.getTitle())) / 2 - 16));
+                ScreenButtons.add(screen, Button.builder(
+                        Component.translatable("autologin.multiplayer.password_manager"),
+                        button -> AutoLoginScreen.open(client))
+                        .bounds(width - buttonWidth - 8, 8, buttonWidth, 20).build());
+            }
+        });
         KeyMapping openMenu = MenuKeyBinding.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (openMenu.consumeClick() && !AutoLoginScreen.isOpen(client)) {
+            while (openMenu.consumeClick() && !AutoLoginScreen.isOpen(client) && !LoginFlow.dialogOpen(client)) {
                 AutoLoginScreen.open(client);
             }
         });
@@ -47,117 +54,7 @@ public class AutoLoginMod implements ClientModInitializer {
         migratePlaintextPasswords();
         LOGGER.info("[AutoLogin] Mod initialized. {} server(s) configured.", config.servers.size());
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            connectionGeneration++;
-            loginSentThisSession = false;
-            if (client.getCurrentServer() != null) {
-                currentServerIp = client.getCurrentServer().ip;
-                LOGGER.info("[AutoLogin] Connected to: {} as {}",
-                        currentServerIp, connectedAccountName(client));
-            } else {
-                currentServerIp = null;
-            }
-        });
-
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            connectionGeneration++;
-            currentServerIp = null;
-            loginSentThisSession = false;
-        });
-
-        // Auto-save password when player manually types an auth command.
-        // Entry is stored as  server|nickname=ENC:...  so each account gets its own password.
-        ClientSendMessageEvents.COMMAND.register(command -> {
-            if (currentServerIp == null) return;
-            if (!config.autoSavePasswords) return;
-
-            String trimmed = command.trim();
-            String lower   = trimmed.toLowerCase();
-            String password = extractPassword(lower, trimmed,
-                    "login ", "l ", "register ", "reg ");
-
-            if (password == null || password.isEmpty()) return;
-
-            final String serverIp   = currentServerIp;
-            final String playerName = connectedAccountName(Minecraft.getInstance());
-            if (playerName == null) return;
-            final String entryKey   = serverIp + "|" + playerName;
-
-            config.servers.removeIf(entry -> {
-                int sep = entry.indexOf('=');
-                if (sep <= 0) return false;
-                String key = entry.substring(0, sep).trim();
-                // Keep legacy server-only entries: another account may still use them.
-                return key.equalsIgnoreCase(entryKey);
-            });
-
-            config.servers.add(entryKey + "=" + PasswordCrypto.encode(password));
-            saveConfig();
-            loginSentThisSession = true;
-            LOGGER.info("[AutoLogin] Password saved for {}@{}", playerName, serverIp);
-
-            AutoLoginToast.show(Component.translatable("autologin.message.saved", playerName, serverIp));
-        });
-
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (!overlay) handleIncomingMessage(message.getString());
-        });
-
-        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) -> {
-            handleIncomingMessage(message.getString());
-        });
-    }
-
-    private static String extractPassword(String lower, String original, String... prefixes) {
-        for (String prefix : prefixes) {
-            if (lower.startsWith(prefix)) {
-                String rest = original.substring(prefix.length()).trim();
-                if (rest.isEmpty()) return null;
-                int space = rest.indexOf(' ');
-                return space > 0 ? rest.substring(0, space) : rest;
-            }
-        }
-        return null;
-    }
-
-    private void handleIncomingMessage(String messageText) {
-        if (currentServerIp == null) return;
-        if (loginSentThisSession) return;
-        if (!config.autoLoginEnabled) return;
-        if (!config.isLoginPrompt(messageText)) return;
-
-        String playerName = connectedAccountName(Minecraft.getInstance());
-        if (playerName == null) return;
-        String password   = config.getPassword(currentServerIp, playerName);
-        if (password == null) return;
-
-        loginSentThisSession = true;
-        String rootDomain = AutoLoginConfig.rootDomain(AutoLoginConfig.stripPort(currentServerIp));
-        LOGGER.info("[AutoLogin] Login prompt on {} (domain: {}). Sending login for {}...",
-                currentServerIp, rootDomain != null ? rootDomain : currentServerIp, playerName);
-
-        Minecraft minecraft = Minecraft.getInstance();
-        String expectedServer = currentServerIp;
-        long expectedGeneration = connectionGeneration;
-        long delay = Math.max(0, config.loginDelayMs);
-
-        new Thread(() -> {
-            if (delay > 0) {
-                try { Thread.sleep(delay); } catch (InterruptedException ignored) {}
-            }
-            minecraft.execute(() -> {
-                if (minecraft.player != null && minecraft.getConnection() != null
-                        && expectedServer.equals(currentServerIp) && loginSentThisSession
-                        && expectedGeneration == connectionGeneration
-                        && playerName.equals(connectedAccountName(minecraft))
-                        && config.autoLoginEnabled) {
-                    minecraft.getConnection().sendCommand("login " + password);
-                    LOGGER.info("[AutoLogin] Login command sent for {}@{}",
-                            playerName, currentServerIp);
-                    AutoLoginToast.show(Component.translatable("autologin.message.sent"));
-                }
-            });
-        }, "autologin-thread").start();
+        LoginFlow.register(config);
     }
 
     public static AutoLoginConfig getConfig() {

@@ -14,7 +14,7 @@ plugins {
 
 rootProject.name = 'AutoLogin'
 
-include 'mc121', 'mc261', 'mc262', 'mc263'
-['mc121', 'mc261', 'mc262', 'mc263'].each { name ->
-    project(":${name}").projectDir = file("variants/${name}")
+include 'mc121', 'mc12111', 'mc261', 'mc262', 'mc263', 'mc264'
+rootProject.children.each { variant ->
+    variant.projectDir = file("variants/${variant.name}")
 }

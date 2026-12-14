@@ -1,0 +1,27 @@
+name: Build AutoLogin
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autologin-releases
+          path: build/releases/*.jar
+          if-no-files-found: error

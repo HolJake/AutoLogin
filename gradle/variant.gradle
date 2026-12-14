@@ -1,0 +1,75 @@
+import groovy.json.JsonOutput
+
+def spec = rootProject.variants[project.name]
+def modern = spec.compile.startsWith('26.')
+def minecraft12111 = project.name == 'mc12111'
+def loader = spec.loader ?: rootProject.loader_version
+
+apply plugin: modern ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+version = rootProject.mod_version
+group = rootProject.maven_group
+base { archivesName = "autologin-mc${spec.artifact}" }
+
+repositories {
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
+    maven { url = 'https://maven.shedaniel.me/' }
+}
+
+sourceSets.main.java.setSrcDirs([rootProject.file('src/main/java')])
+if (modern) {
+    sourceSets.main.java {
+        exclude 'com/autologin/AutoLoginScreen.java',
+                'com/autologin/MenuKeyBinding.java', 'com/autologin/LegacyTextRenderer.java',
+                'com/autologin/ScreenButtons.java', 'com/autologin/AuthPresentation.java'
+        srcDir rootProject.file('src/modern/java')
+        srcDir rootProject.file(project.name == 'mc264' ? 'src/mc264/java' : 'src/modern/pre264/java')
+    }
+}
+sourceSets.main.resources.setSrcDirs([rootProject.file('src/main/resources')])
+if (minecraft12111) {
+    sourceSets.main.java {
+        exclude 'com/autologin/AutoLoginScreen.java', 'com/autologin/AuthPresentation.java'
+        srcDir rootProject.file('src/mc12111/java')
+    }
+    sourceSets.main.resources.srcDir rootProject.file('src/mc12111/resources')
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${spec.compile}"
+    if (!modern) mappings loom.officialMojangMappings()
+    if (modern) {
+        implementation "net.fabricmc:fabric-loader:${loader}"
+        implementation "net.fabricmc.fabric-api:fabric-api:${spec.fabric}"
+        implementation "com.terraformersmc:modmenu:${spec.modmenu}"
+        implementation "me.shedaniel.cloth:cloth-config-fabric:${spec.cloth}"
+    } else {
+        modImplementation "net.fabricmc:fabric-loader:${loader}"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${spec.fabric}"
+        modImplementation "com.terraformersmc:modmenu:${spec.modmenu}"
+        modImplementation "me.shedaniel.cloth:cloth-config-fabric:${spec.cloth}"
+    }
+}
+
+processResources {
+    def minecraftRequirement = JsonOutput.toJson(spec.minecraftRange)
+    inputs.property 'version', project.version
+    inputs.property 'minecraft_requirement', minecraftRequirement
+    inputs.property 'loader_version', spec.loader ?: '0.15.0'
+    inputs.property 'mixins', minecraft12111 ? '["autologin.mc12111.mixins.json"]' : '[]'
+    inputs.property 'java_version', modern ? 25 : 21
+    filesMatching('fabric.mod.json') {
+        expand version: project.version, java_version: modern ? 25 : 21,
+                loader_version: spec.loader ?: '0.15.0'
+        filter { String line ->
+            line.replace('"MINECRAFT_VERSION_RANGE"', minecraftRequirement)
+                    .replace('"mixins": []', minecraft12111 ? '"mixins": ["autologin.mc12111.mixins.json"]' : '"mixins": []')
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = modern ? 25 : 21 }
+java {
+    withSourcesJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(modern ? 25 : 21)
+}

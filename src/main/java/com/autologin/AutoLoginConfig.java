@@ -5,32 +5,50 @@ import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 @Config(name = "autologin")
 public class AutoLoginConfig implements ConfigData {
 
-    public enum Corner { TOP_RIGHT, TOP_LEFT, BOTTOM_RIGHT, BOTTOM_LEFT }
+    private static final List<String> DEFAULT_TRIGGERS = List.of("/login", "/l");
+    private static final List<String> OLD_DEFAULT_PHRASES = List.of(
+            "please login", "please log in", "войдите", "авторизуйтесь", "введите пароль",
+            "you need to login", "you must login", "use /login");
+    private static final Pattern LOGIN_COMMAND = Pattern.compile("(?<![\\p{L}\\p{N}_:/])/(?:login|l)(?![\\p{L}\\p{N}_])");
 
     @ConfigEntry.Category("servers")
     @ConfigEntry.Gui.Tooltip(count = 3)
     public List<String> servers = new ArrayList<>();
 
+    private List<String> serversWithoutPasswordSaving = new ArrayList<>();
+
+    boolean canOfferPasswordSaving(String server) {
+        return autoSavePasswords && serversWithoutPasswordSaving.stream().noneMatch(server::equalsIgnoreCase);
+    }
+
+    void declinePasswordSaving(String server) {
+        if (serversWithoutPasswordSaving.stream().noneMatch(server::equalsIgnoreCase)) {
+            serversWithoutPasswordSaving.add(server);
+        }
+    }
+
+    boolean hasPasswordForServer(String server, String account) {
+        String accountKey = server + "|" + account;
+        return servers.stream().anyMatch(entry -> {
+            int separator = entry.indexOf('=');
+            if (separator <= 0) return false;
+            String key = entry.substring(0, separator).trim();
+            return key.equalsIgnoreCase(server) || key.equalsIgnoreCase(accountKey);
+        });
+    }
+
     @ConfigEntry.Category("mod")
     @ConfigEntry.Gui.Tooltip(count = 1)
-    public List<String> triggerWords = new ArrayList<>(Arrays.asList(
-            "/login",
-            "/l ",
-            "please login",
-            "please log in",
-            "войдите",
-            "авторизуйтесь",
-            "введите пароль",
-            "you need to login",
-            "you must login",
-            "use /login"
-    ));
+    public List<String> triggerWords = new ArrayList<>(DEFAULT_TRIGGERS);
+
+    private boolean defaultTriggersUpdated;
 
     @ConfigEntry.Category("mod")
     public long loginDelayMs = 300L;
@@ -43,9 +61,6 @@ public class AutoLoginConfig implements ConfigData {
 
     @ConfigEntry.Category("mod")
     public boolean matchSubdomains = true;
-
-    @ConfigEntry.Category("mod")
-    public Corner notificationCorner = Corner.BOTTOM_RIGHT;
 
     // ── Transfer ──────────────────────────────────────────────────────────────
 
@@ -151,11 +166,24 @@ public class AutoLoginConfig implements ConfigData {
 
     public boolean isLoginPrompt(String message) {
         if (message == null) return false;
-        String lower = message.toLowerCase();
+        String lower = message.toLowerCase(Locale.ROOT);
         for (String trigger : triggerWords) {
-            if (lower.contains(trigger.toLowerCase())) return true;
+            String normalized = trigger.trim().toLowerCase(Locale.ROOT);
+            if (DEFAULT_TRIGGERS.contains(normalized)) {
+                if (LOGIN_COMMAND.matcher(lower).results().anyMatch(match -> match.group().equals(normalized))) return true;
+            } else if (!normalized.isEmpty() && lower.contains(normalized)) {
+                return true;
+            }
         }
         return false;
+    }
+
+    boolean migrateDefaultTriggers() {
+        if (defaultTriggersUpdated) return false;
+        triggerWords.removeIf(OLD_DEFAULT_PHRASES::contains);
+        triggerWords.replaceAll(trigger -> trigger.equals("/l ") ? "/l" : trigger);
+        defaultTriggersUpdated = true;
+        return true;
     }
 
     static String stripPort(String address) {

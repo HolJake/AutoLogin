@@ -18,7 +18,7 @@
   },
   "mixins": [],
   "depends": {
-    "fabricloader": ">=0.15.0",
+    "fabricloader": ">=${loader_version}",
     "minecraft": "MINECRAFT_VERSION_RANGE",
     "java": ">=${java_version}",
     "fabric-api": "*",
