@@ -1,7 +1,6 @@
 package com.autologin;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.PopupScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +12,7 @@ final class AuthPresentation {
     }
 
     static boolean isOpen(Minecraft client) {
-        return currentScreen(client) instanceof PopupScreen;
+        return currentScreen(client) instanceof ModalDialog;
     }
 
     static void show(Minecraft client, Screen screen) {
@@ -21,28 +20,9 @@ final class AuthPresentation {
     }
 
     static Screen create(Minecraft client, Component title, Component message, Runnable accept, Runnable decline) {
-        Screen parent = currentScreen(client);
-        Screen background = parent != null ? parent : new Screen(Component.empty()) {
-            @Override
-            public boolean isPauseScreen() {
-                return false;
-            }
-
-            @Override
-            public void tick() {
-                show(client, null);
-            }
-        };
-        var popup = new PopupScreen.Builder(background, title).addMessage(message)
-                .setWidth(Math.min(300, client.getWindow().getGuiScaledWidth() - 48))
-                .addButton(Component.translatable(decline == null ? "gui.close" : "autologin.dialog.accept"), button -> {
-                    show(client, parent);
-                    accept.run();
-                });
-        if (decline != null) popup.addButton(Component.translatable("autologin.dialog.refuse"), button -> {
-            show(client, parent);
-            decline.run();
-        });
-        return popup.build();
+        var dialog = new ModalDialog(currentScreen(client), title, message)
+                .button(Component.translatable(decline == null ? "gui.close" : "autologin.dialog.accept"), accept);
+        if (decline != null) dialog.button(Component.translatable("autologin.dialog.refuse"), decline);
+        return dialog;
     }
 }

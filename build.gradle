@@ -26,6 +26,11 @@ ext.variants = [
 ]
 
 subprojects {
+    if (System.getenv('GITHUB_ACTIONS') == 'true') {
+        repositories {
+            maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        }
+    }
     apply from: rootProject.file('gradle/variant.gradle')
 }
 

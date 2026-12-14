@@ -21,15 +21,20 @@ if (modern) {
     sourceSets.main.java {
         exclude 'com/autologin/AutoLoginScreen.java',
                 'com/autologin/MenuKeyBinding.java', 'com/autologin/LegacyTextRenderer.java',
-                'com/autologin/ScreenButtons.java', 'com/autologin/AuthPresentation.java'
+                'com/autologin/ScreenButtons.java', 'com/autologin/AuthPresentation.java',
+                'com/autologin/ModalDialog.java', 'com/autologin/MultiplayerTabs.java', 'com/autologin/mixin/JoinMultiplayerScreenMixin.java'
         srcDir rootProject.file('src/modern/java')
         srcDir rootProject.file(project.name == 'mc264' ? 'src/mc264/java' : 'src/modern/pre264/java')
+        if (project.name != 'mc264') {
+            srcDir rootProject.file(project.name == 'mc261' ? 'src/modern/mc261/java' : 'src/modern/mc262plus/java')
+        }
     }
 }
 sourceSets.main.resources.setSrcDirs([rootProject.file('src/main/resources')])
 if (minecraft12111) {
     sourceSets.main.java {
-        exclude 'com/autologin/AutoLoginScreen.java', 'com/autologin/AuthPresentation.java'
+        exclude 'com/autologin/AutoLoginScreen.java', 'com/autologin/AuthPresentation.java',
+                'com/autologin/ClothSettings.java', 'com/autologin/ModalDialog.java', 'com/autologin/MultiplayerTabs.java', 'com/autologin/mixin/JoinMultiplayerScreenMixin.java'
         srcDir rootProject.file('src/mc12111/java')
     }
     sourceSets.main.resources.srcDir rootProject.file('src/mc12111/resources')
@@ -52,18 +57,19 @@ dependencies {
 }
 
 processResources {
+    if (minecraft12111) exclude 'autologin.mixins.json'
     def minecraftRequirement = JsonOutput.toJson(spec.minecraftRange)
     inputs.property 'version', project.version
     inputs.property 'minecraft_requirement', minecraftRequirement
     inputs.property 'loader_version', spec.loader ?: '0.15.0'
-    inputs.property 'mixins', minecraft12111 ? '["autologin.mc12111.mixins.json"]' : '[]'
+    inputs.property 'mixins', minecraft12111 ? '["autologin.mc12111.mixins.json"]' : '["autologin.mixins.json"]'
     inputs.property 'java_version', modern ? 25 : 21
     filesMatching('fabric.mod.json') {
         expand version: project.version, java_version: modern ? 25 : 21,
                 loader_version: spec.loader ?: '0.15.0'
         filter { String line ->
             line.replace('"MINECRAFT_VERSION_RANGE"', minecraftRequirement)
-                    .replace('"mixins": []', minecraft12111 ? '"mixins": ["autologin.mc12111.mixins.json"]' : '"mixins": []')
+                    .replace('"mixins": []', minecraft12111 ? '"mixins": ["autologin.mc12111.mixins.json"]' : '"mixins": ["autologin.mixins.json"]')
         }
     }
 }

@@ -19,6 +19,14 @@ abstract class ScreenRenderBridge extends Screen {
 
     protected abstract void extractContent(GuiGraphicsExtractor gui, int mouseX, int mouseY, Runnable extractWidgets);
 
+    protected void renderSettings(ClothSettings settings, GuiGraphicsExtractor gui, int mouseX, int mouseY) {
+        settings.render(mouseX, mouseY, (entry, index, x, y, width, height, left, right, hovered, label, labelHeight) -> {
+            if (hovered) gui.fill(left, y, right, y + height - 2, 0x303F3F3F);
+            if (label != null) gui.text(font, label, x, y, 0xFFFFFFFF);
+            entry.extractRenderState(gui, index, y + labelHeight, x, width, entry.getItemHeight(), mouseX, mouseY, hovered, 0.0F);
+        });
+    }
+
     static void setWidgetVisible(AbstractWidget widget, boolean visible) {
         widget.visible = visible;
     }
