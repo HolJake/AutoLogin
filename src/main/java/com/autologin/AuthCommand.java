@@ -8,6 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class AuthCommand {
+    private static final Pattern LEGACY_FORMATTING = Pattern.compile("(?i)§[0-9a-fk-orx]");
     private static final Pattern REGISTER = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}_:/])/(register|reg)(?![\\p{L}\\p{N}_-])");
     private static final Pattern FIELD = Pattern.compile("\\s+(?:<([^<>]+)>|\\[([^\\[\\]]+)\\]|\\{([^{}]+)}|([\\p{L}\\p{N}_-]+))");
     private static final Pattern SECRET_FIELD = Pattern.compile(
@@ -20,6 +21,11 @@ final class AuthCommand {
     private static final List<Slot> DEFAULT_SLOTS = List.of(Slot.PASSWORD, Slot.REPEAT);
 
     private AuthCommand() {}
+
+    static String plainText(String message) {
+        // Some servers include legacy codes in the chat text itself, including a bare §x.
+        return LEGACY_FORMATTING.matcher(message).replaceAll("");
+    }
 
     static Registration registrationPrompt(String message) {
         Matcher command = REGISTER.matcher(message);

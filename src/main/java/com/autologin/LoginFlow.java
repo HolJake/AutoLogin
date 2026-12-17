@@ -34,7 +34,7 @@ final class LoginFlow {
         });
         ClientSendMessageEvents.COMMAND.register(flow::onCommand);
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (!overlay) flow.onServerMessage(message.getString());
+            if (!overlay) flow.onServerMessage(AuthCommand.plainText(message.getString()));
         });
         ClientTickEvents.END_CLIENT_TICK.register(flow::tick);
     }
@@ -43,11 +43,11 @@ final class LoginFlow {
         return AuthPresentation.isOpen(client);
     }
 
-    private void onServerMessage(String message) {
+    private void onServerMessage(String plainText) {
         Session current = currentSession(Minecraft.getInstance());
         if (current == null || current.authSubmitted) return;
 
-        AuthCommand.Registration registration = AuthCommand.registrationPrompt(message);
+        AuthCommand.Registration registration = AuthCommand.registrationPrompt(plainText);
         if (registration != null) {
             if (current.instructions == null || registration.moreSpecificThan(current.instructions)) {
                 current.instructions = registration;
@@ -60,10 +60,11 @@ final class LoginFlow {
             return;
         }
 
-        if (current.registration != null || current.login != null || !config.autoLoginEnabled || !config.isLoginPrompt(message)) return;
-        if (config.getPassword(current.server, current.account) == null) return;
+        if (current.registration != null || current.login != null || !config.autoLoginEnabled) return;
+        String alias = config.loginAlias(plainText);
+        if (alias == null || config.getPassword(current.server, current.account) == null) return;
         long delay = Math.clamp(config.loginDelayMs, 0, 60_000);
-        current.login = new PendingLogin(System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delay));
+        current.login = new PendingLogin(alias, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delay));
     }
 
     private void onCommand(String command) {
@@ -118,11 +119,12 @@ final class LoginFlow {
             return;
         }
 
-        if (current.login != null && System.nanoTime() - current.login.deadline >= 0) {
+        PendingLogin login = current.login;
+        if (login != null && System.nanoTime() - login.deadline >= 0) {
             current.login = null;
             if (!config.autoLoginEnabled || current.authSubmitted) return;
             String password = config.getPassword(current.server, current.account);
-            if (password != null) send(current, "login " + password);
+            if (password != null) send(current, login.alias + " " + password);
         }
     }
 
@@ -204,7 +206,7 @@ final class LoginFlow {
         }
     }
 
-    private record PendingLogin(long deadline) {}
+    private record PendingLogin(String alias, long deadline) {}
 
     private static final class InternalSend {
         final String command;

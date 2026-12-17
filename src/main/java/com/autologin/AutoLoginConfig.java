@@ -16,7 +16,7 @@ public class AutoLoginConfig implements ConfigData {
     private static final List<String> OLD_DEFAULT_PHRASES = List.of(
             "please login", "please log in", "войдите", "авторизуйтесь", "введите пароль",
             "you need to login", "you must login", "use /login");
-    private static final Pattern LOGIN_COMMAND = Pattern.compile("(?<![\\p{L}\\p{N}_:/])/(?:login|l)(?![\\p{L}\\p{N}_])");
+    private static final Pattern LOGIN_COMMAND = Pattern.compile("(?<![\\p{L}\\p{N}_:/])/(login|l)(?![\\p{L}\\p{N}_-])");
 
     @ConfigEntry.Category("servers")
     @ConfigEntry.Gui.Tooltip(count = 3)
@@ -165,17 +165,24 @@ public class AutoLoginConfig implements ConfigData {
     }
 
     public boolean isLoginPrompt(String message) {
-        if (message == null) return false;
-        String lower = message.toLowerCase(Locale.ROOT);
+        return message != null && loginAlias(AuthCommand.plainText(message)) != null;
+    }
+
+    String loginAlias(String plainText) {
+        String lower = plainText.toLowerCase(Locale.ROOT);
+        boolean customTriggerMatched = false;
         for (String trigger : triggerWords) {
             String normalized = trigger.trim().toLowerCase(Locale.ROOT);
             if (DEFAULT_TRIGGERS.contains(normalized)) {
-                if (LOGIN_COMMAND.matcher(lower).results().anyMatch(match -> match.group().equals(normalized))) return true;
+                var match = LOGIN_COMMAND.matcher(lower).results()
+                        .filter(command -> command.group().equals(normalized))
+                        .findFirst();
+                if (match.isPresent()) return match.get().group(1);
             } else if (!normalized.isEmpty() && lower.contains(normalized)) {
-                return true;
+                customTriggerMatched = true;
             }
         }
-        return false;
+        return customTriggerMatched ? "login" : null;
     }
 
     boolean migrateDefaultTriggers() {
