@@ -1,8 +1,8 @@
-# AutoLogin 1.3.1
+# AutoLogin
 
 Клиентский мод Fabric для автоматического входа на серверы Minecraft Java Edition.
 
-Изменения версии 1.3.1 перечислены в [CHANGELOG.md](CHANGELOG.md).
+Для Minecraft 26.4–26.4.1 доступна версия мода 1.3.2; остальные сборки остаются на 1.3.1. Изменения перечислены в [CHANGELOG.md](CHANGELOG.md).
 
 ## Установка
 
@@ -52,7 +52,7 @@ bash ./gradlew build
 | `autologin-mc26.1.x-1.3.1.jar` | 26.1.x |
 | `autologin-mc26.2.x-1.3.1.jar` | 26.2.x |
 | `autologin-mc26.3.x-1.3.1.jar` | 26.3.x |
-| `autologin-mc26.4-1.3.1.jar` | 26.4 |
+| `autologin-mc26.4-26.4.1-1.3.2.jar` | 26.4–26.4.1 |
 
 На Windows используйте `gradlew.bat build`. Готовые файлы появятся в `build/releases`. GitHub Actions собирает те же шесть JAR.
 

@@ -7,7 +7,7 @@ def loader = spec.loader ?: rootProject.loader_version
 
 apply plugin: modern ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 
-version = rootProject.mod_version
+version = spec.modVersion ?: rootProject.mod_version
 group = rootProject.maven_group
 base { archivesName = "autologin-mc${spec.artifact}" }
 
